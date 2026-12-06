@@ -159,3 +159,24 @@ export function fetchPalette(imageId: string): Promise<PaletteColor[]> {
   pending.catch(() => cache.delete(imageId));
   return pending;
 }
+
+// Images are fetched a few at a time, to be kind to the museum's image server.
+const CONCURRENCY = 6;
+
+/** Palettes for several works. One that can't be read comes back as null. */
+export async function fetchPalettes(
+  imageIds: string[],
+): Promise<Record<string, string[] | null>> {
+  const result: Record<string, string[] | null> = {};
+  let next = 0;
+  const worker = async () => {
+    while (next < imageIds.length) {
+      const id = imageIds[next++];
+      result[id] = await fetchPalette(id)
+        .then((colors) => colors.map((c) => c.hex))
+        .catch(() => null);
+    }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  return result;
+}

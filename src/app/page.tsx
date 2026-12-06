@@ -3,6 +3,7 @@ import Footer from "@/app/components/Footer";
 import Header from "@/app/components/Header";
 import Hero from "@/app/components/Hero";
 import IndexSidebar from "@/app/components/IndexSidebar";
+import { SearchProvider } from "@/app/components/SearchProvider";
 import { parseFilters, toQueryString } from "@/app/lib/filters";
 import { fetchArtworks } from "@/app/loaders/fetchArtworks";
 
@@ -21,13 +22,15 @@ export default async function Home({
       <main>
         <Hero />
         <div className="flex flex-wrap gap-x-16 gap-y-12 border-t border-ink pt-8">
-          <IndexSidebar filters={filters} />
-          <ArtworkGrid
-            key={query}
-            initialArtworks={artworks}
-            initialHasMore={hasMore}
-            query={query}
-          />
+          <SearchProvider>
+            <IndexSidebar filters={filters} />
+            <ArtworkGrid
+              key={query}
+              initialArtworks={artworks}
+              initialHasMore={hasMore}
+              query={query}
+            />
+          </SearchProvider>
         </div>
       </main>
       <Footer />

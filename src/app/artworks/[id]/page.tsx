@@ -87,6 +87,7 @@ export default async function ArtworkPage({ params }: PageProps) {
           },
           1,
           4,
+          { palettes: true },
         )
       ).artworks
         .filter((a) => a.id !== artwork.id)

@@ -1,12 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useOptimistic, useState } from "react";
 import Button from "@/app/components/Button";
 import Eyebrow from "@/app/components/Eyebrow";
+import { useSearch } from "@/app/components/SearchProvider";
 import { placeSuggestions } from "@/app/data/places";
 import { parseColorParam } from "@/app/lib/color";
-import { type Filters, MEDIA, toQueryString } from "@/app/lib/filters";
+import {
+  DEFAULT_MEDIA,
+  type Filters,
+  MEDIA,
+  toQueryString,
+} from "@/app/lib/filters";
 import ColorPanel from "./ColorPanel";
 import DatePanel from "./DatePanel";
 import MediumPanel from "./MediumPanel";
@@ -29,14 +35,36 @@ function dateSummary({ from, to }: Filters) {
 
 // Every facet lives in the URL, so the page re-renders on the server with
 // matching works and any combination can be shared.
-const IndexSidebar = ({ filters }: { filters: Filters }) => {
+const CLEARED: Partial<Filters> = {
+  color: undefined,
+  media: DEFAULT_MEDIA,
+  from: undefined,
+  to: undefined,
+  place: undefined,
+  q: undefined,
+};
+
+const IndexSidebar = ({ filters: serverFilters }: { filters: Filters }) => {
   const router = useRouter();
+  const { startSearch } = useSearch();
   const [open, setOpen] = useState<FacetId | "">("color");
 
-  const update = (patch: Partial<Filters>) => {
-    const query = toQueryString({ ...filters, ...patch });
-    router.replace(query ? `/?${query}` : "/", { scroll: false });
+  // A pick shows up right away. The server then fetches the new results, and
+  // this settles on whatever the page really loaded.
+  const [filters, showOptimistically] = useOptimistic(
+    serverFilters,
+    (current: Filters, patch: Partial<Filters>) => ({ ...current, ...patch }),
+  );
+
+  const go = (patch: Partial<Filters>, query: string) => {
+    startSearch(() => {
+      showOptimistically(patch);
+      router.replace(query ? `/?${query}` : "/", { scroll: false });
+    });
   };
+
+  const update = (patch: Partial<Filters>) =>
+    go(patch, toQueryString({ ...filters, ...patch }));
 
   const facets: {
     id: FacetId;
@@ -154,10 +182,7 @@ const IndexSidebar = ({ filters }: { filters: Filters }) => {
         );
       })}
       <div className="border-t border-hairline pt-4">
-        <Button
-          variant="ghost"
-          onClick={() => router.replace("/", { scroll: false })}
-        >
+        <Button variant="ghost" onClick={() => go(CLEARED, "")}>
           Clear all
         </Button>
       </div>
