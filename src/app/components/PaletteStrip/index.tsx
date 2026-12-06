@@ -4,7 +4,7 @@ const PaletteStrip = ({
   loading = false,
 }: {
   colors: string[];
-  /** Neutral placeholders while the real colors are on their way. */
+  /** Pulsing grey placeholders while the real colors are on their way. */
   loading?: boolean;
 }) => {
   const swatches = colors.map((color, i) => (
@@ -17,7 +17,10 @@ const PaletteStrip = ({
   ));
 
   return loading ? (
-    <span aria-hidden="true" className="mt-1 flex gap-1">
+    <span
+      aria-hidden="true"
+      className="mt-1 flex animate-pulse gap-1 motion-reduce:animate-none"
+    >
       {swatches}
     </span>
   ) : (
