@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/app/components/Button/styles";
 import Eyebrow from "@/app/components/Eyebrow";
+import { usePalette } from "@/app/components/PaletteProvider";
 import { type ColorFormat, formatColor } from "@/app/lib/colorFormats";
+import { toCssVariables, toTailwindTheme } from "@/app/lib/paletteCss";
 
 export interface PaletteSwatch {
   role: string;
@@ -16,9 +17,7 @@ const FORMATS: { id: ColorFormat; label: string }[] = [
   { id: "hsl", label: "HSL" },
 ];
 
-const RANKS = ["Largest share", "Second", "Third", "Fourth", "Fifth"];
-
-const slug = (role: string) => role.toLowerCase().replace(/\s+/g, "-");
+const ROLE_ORDER = ["Ground", "Text", "Feature", "Support 1", "Support 2"];
 
 const CopyIcon = () => (
   <svg
@@ -37,59 +36,25 @@ const CopyIcon = () => (
   </svg>
 );
 
-/** `swatches` arrive sorted by how much of the artwork each color covers. */
+/** `swatches` arrive largest share first. Shown in the regular gallery theme. */
 const PaletteSection = ({ swatches }: { swatches: PaletteSwatch[] }) => {
-  const [format, setFormat] = useState<ColorFormat>("hex");
-  const [status, setStatus] = useState("");
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [copiedBlock, setCopiedBlock] = useState<"css" | "tailwind" | null>(
-    null,
-  );
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { format, setFormat, copiedKey, status, copy } = usePalette();
 
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async (text: string, message: string, mark: () => void) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      setStatus(
-        "We couldn't reach your clipboard. Select the value and copy it.",
-      );
-      return;
-    }
-    mark();
-    setStatus(message);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setCopiedIndex(null);
-      setCopiedBlock(null);
-    }, 1400);
-  };
-
-  const inRoleOrder = ["Ground", "Text", "Feature", "Support 1", "Support 2"]
-    .map((role) => swatches.find((s) => s.role === role))
-    .filter((s): s is PaletteSwatch => Boolean(s));
-
-  const cssVariables = `:root {\n${inRoleOrder
-    .map((s) => `  --${slug(s.role)}: ${formatColor(s.hex, format)};`)
-    .join("\n")}\n}`;
-  const tailwindColors = `@theme {\n${inRoleOrder
-    .map((s) => `  --color-${slug(s.role)}: ${formatColor(s.hex, format)};`)
-    .join("\n")}\n}`;
+  const inRoleOrder = ROLE_ORDER.map((role) =>
+    swatches.find((s) => s.role === role),
+  ).filter((s): s is PaletteSwatch => Boolean(s));
 
   return (
     <section
-      aria-labelledby="palette"
-      className="flex flex-col gap-5 border-t border-ink pt-6 pb-16 md:gap-8 md:pt-8 md:pb-24"
+      id="palette"
+      aria-labelledby="palette-heading"
+      className="flex scroll-mt-8 flex-col gap-5 pt-12 pb-16 md:gap-8 md:pt-20 md:pb-24"
     >
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex flex-col gap-3">
-          <Eyebrow className="hidden md:inline">
-            Five colors, sorted by how much of the canvas they cover
-          </Eyebrow>
+          <Eyebrow>Five colors pulled from the painting</Eyebrow>
           <h2
-            id="palette"
+            id="palette-heading"
             className="m-0 font-display text-[40px] leading-none font-normal tracking-[-0.5px] md:text-[64px] md:tracking-[-1px]"
           >
             The <em>palette</em>
@@ -102,10 +67,7 @@ const PaletteSection = ({ swatches }: { swatches: PaletteSwatch[] }) => {
               key={f.id}
               type="button"
               aria-pressed={format === f.id}
-              onClick={() => {
-                setFormat(f.id);
-                setCopiedIndex(null);
-              }}
+              onClick={() => setFormat(f.id)}
               className="min-h-10 min-w-16 cursor-pointer rounded-full border-0 bg-transparent px-3.5 font-mono text-[13px] font-medium text-ink aria-pressed:bg-ink aria-pressed:text-wall focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               {f.label}
@@ -114,34 +76,29 @@ const PaletteSection = ({ swatches }: { swatches: PaletteSwatch[] }) => {
         </fieldset>
       </div>
 
-      <div className="flex flex-col md:grid md:grid-cols-5">
+      <div className="flex flex-col md:grid md:grid-cols-5 md:gap-4">
         {swatches.map((swatch, i) => {
           const value = formatColor(swatch.hex, format);
           return (
             <button
-              key={swatch.hex}
+              key={swatch.role}
               type="button"
               aria-label={`Copy ${value}`}
               onClick={() =>
-                copy(value, `Copied ${value} to your clipboard.`, () =>
-                  setCopiedIndex(i),
-                )
+                copy(value, `Copied ${value} to your clipboard.`, `swatch-${i}`)
               }
               className="flex min-h-[72px] cursor-pointer items-center gap-4 border-0 border-t border-hairline bg-transparent py-2.5 text-left text-ink md:flex-col md:items-stretch md:gap-3.5 md:border-t-0 md:p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
             >
               <span
-                className="block h-14 w-24 flex-none shadow-[inset_0_0_0_1px_var(--hairline)] md:h-[340px] md:w-full"
+                className="block h-14 w-24 flex-none shadow-[inset_0_0_0_1px_var(--hairline)] md:h-[280px] md:w-full"
                 style={{ background: `#${swatch.hex}` }}
               />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-none md:gap-1 md:pr-4">
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-none md:gap-1">
                 <span className="font-display text-[19px] md:text-[22px]">
                   {swatch.role}
                 </span>
                 <span className="font-mono text-sm font-medium md:text-[15px]">
-                  {copiedIndex === i ? "Copied" : value}
-                </span>
-                <span className="hidden text-[13px] text-graphite md:block">
-                  {RANKS[i]}
+                  {copiedKey === `swatch-${i}` ? "Copied" : value}
                 </span>
               </span>
               <CopyIcon />
@@ -153,7 +110,7 @@ const PaletteSection = ({ swatches }: { swatches: PaletteSwatch[] }) => {
       <p
         role="status"
         aria-live="polite"
-        className="m-0 min-h-5 text-[13px] text-graphite md:text-sm md:text-ink"
+        className="m-0 min-h-5 text-[13px] text-graphite md:text-sm"
       >
         {status || "Click any color to copy it."}
       </p>
@@ -161,25 +118,29 @@ const PaletteSection = ({ swatches }: { swatches: PaletteSwatch[] }) => {
       <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:gap-3">
         <button
           type="button"
-          className={buttonClass("feature")}
+          className={buttonClass("primary")}
           onClick={() =>
-            copy(cssVariables, "Copied the palette as CSS variables.", () =>
-              setCopiedBlock("css"),
+            copy(
+              toCssVariables(inRoleOrder, format),
+              "Copied the palette as CSS variables.",
+              "css",
             )
           }
         >
-          {copiedBlock === "css" ? "Copied" : "Copy CSS variables"}
+          {copiedKey === "css" ? "Copied" : "Copy CSS variables"}
         </button>
         <button
           type="button"
           className={buttonClass("secondary")}
           onClick={() =>
-            copy(tailwindColors, "Copied the palette as Tailwind colors.", () =>
-              setCopiedBlock("tailwind"),
+            copy(
+              toTailwindTheme(inRoleOrder, format),
+              "Copied the palette as a Tailwind theme.",
+              "tailwind",
             )
           }
         >
-          {copiedBlock === "tailwind" ? "Copied" : "Copy Tailwind colors"}
+          {copiedKey === "tailwind" ? "Copied" : "Copy Tailwind colors"}
         </button>
       </div>
     </section>

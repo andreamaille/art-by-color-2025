@@ -78,13 +78,19 @@ export function buildTheme(palette: PaletteInput[]): ArtworkTheme | null {
       ? text.hex
       : bestOn(ground.hex, [PAPER, INK]);
 
-  // Secondary text and borders: the lightest palette color that is still
-  // readable on Ground, so the art keeps supplying the color. Otherwise a
-  // softened Text.
+  // Secondary text and borders: Feature, per the design, when it reads on
+  // Ground. Otherwise the lightest palette color that does, so the art keeps
+  // supplying the color, and failing that a softened Text.
   const secondary =
-    [...rest, text]
-      .map((c) => c.hex)
+    [feature.hex, ...[...rest, text].map((c) => c.hex)]
       .filter((hex) => hex !== textColor)
+      .sort((a, b) =>
+        a === feature.hex
+          ? -1
+          : b === feature.hex
+            ? 1
+            : lightness(b) - lightness(a),
+      )
       .sort((a, b) => lightness(b) - lightness(a))
       .find((hex) => contrastRatio(hex, ground.hex) >= MIN_BODY_CONTRAST) ??
     [0.25, 0.15, 0.05]

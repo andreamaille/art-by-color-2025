@@ -10,7 +10,10 @@ import Footer from "@/app/components/Footer";
 import Header from "@/app/components/Header";
 import Headline from "@/app/components/Headline";
 import PaletteInUse from "@/app/components/PaletteInUse";
+import { PaletteProvider } from "@/app/components/PaletteProvider";
 import PaletteSection from "@/app/components/PaletteSection";
+import ProportionStudy from "@/app/components/ProportionStudy";
+import TintsAndShades from "@/app/components/TintsAndShades";
 import WallLabel from "@/app/components/WallLabel";
 import { hslToHex } from "@/app/lib/color";
 import { DEFAULT_MEDIA } from "@/app/lib/filters";
@@ -90,117 +93,139 @@ export default async function ArtworkPage({ params }: PageProps) {
         .slice(0, 3)
     : [];
 
-  return (
-    <div
-      className="min-h-screen bg-wall text-ink"
-      style={theme?.vars as CSSProperties | undefined}
-    >
-      <div className="mx-auto max-w-[1376px] px-4 md:px-8">
-        <Header>
-          <BackLink />
-        </Header>
-        <main>
-          <section className="flex flex-wrap items-center gap-x-[72px] gap-y-12 pt-12 pb-16 md:pt-[72px] md:pb-24">
-            <figure className="m-0 flex min-w-0 flex-[1_1_480px] flex-col gap-3.5">
-              {showImage && artwork.thumbnail ? (
-                <>
-                  <Image
-                    src={`/api/image/${artwork.image_id}?w=843`}
-                    alt={
-                      artwork.thumbnail.alt_text ??
-                      `${artwork.title}${artwork.artist_title ? ` by ${artwork.artist_title}` : ""}`
-                    }
-                    width={artwork.thumbnail.width}
-                    height={artwork.thumbnail.height}
-                    sizes="(min-width: 1024px) 600px, 100vw"
-                    unoptimized
-                    priority
-                    className="block h-auto w-full"
-                  />
-                  <figcaption className="text-[13px] text-graphite">
-                    Image courtesy of the Art Institute of Chicago, public
-                    domain
-                  </figcaption>
-                </>
-              ) : (
-                <p className="m-0 border border-hairline p-8 text-sm leading-normal text-graphite">
-                  This image isn't available to show here.{" "}
-                  <a href={museumUrl}>See it at the museum</a>.
-                </p>
-              )}
-            </figure>
+  // Swatches and fields run largest share first.
+  const byShare = theme
+    ? [...theme.roles].sort((x, y) => y.share - x.share)
+    : [];
+  const inRoleOrder = theme?.roles ?? [];
 
-            <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-7">
-              {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-              <h1
-                className={`m-0 text-balance break-words font-display leading-[0.95] font-normal tracking-[-1px] md:tracking-[-2px] ${titleSize(artwork.title)}`}
-              >
-                <Headline title={artwork.title} />
-              </h1>
-              {description && (
-                <p className="m-0 max-w-[520px] text-lg leading-[1.6]">
-                  {description}
-                </p>
-              )}
-              <WallLabel
-                rows={[
-                  { label: "Medium", value: artwork.medium_display },
-                  { label: "Origin", value: artwork.place_of_origin },
-                  {
-                    label: "Credit",
-                    value: artwork.credit_line && (
-                      <>
-                        {artwork.credit_line}.{" "}
-                        <a href={museumUrl}>Art Institute of Chicago</a>
-                      </>
-                    ),
-                  },
-                ]}
-              />
-              <div>
-                <a href={museumUrl} className={buttonClass("feature")}>
-                  View at the museum
-                </a>
-              </div>
-            </div>
-          </section>
-
-          {theme && palette && (
-            <PaletteSection
-              swatches={palette.map((c) => ({
-                hex: c.hex,
-                role: theme.roles.find((r) => r.hex === c.hex)?.role ?? "",
-              }))}
+  const hero = (
+    <section className="flex flex-wrap items-center gap-x-[72px] gap-y-12 pt-12 pb-16 md:pt-16 md:pb-[72px]">
+      <figure className="m-0 flex min-w-0 flex-[1_1_480px] flex-col gap-3.5">
+        {showImage && artwork.thumbnail ? (
+          <>
+            <Image
+              src={`/api/image/${artwork.image_id}?w=843`}
+              alt={
+                artwork.thumbnail.alt_text ??
+                `${artwork.title}${artwork.artist_title ? ` by ${artwork.artist_title}` : ""}`
+              }
+              width={artwork.thumbnail.width}
+              height={artwork.thumbnail.height}
+              sizes="(min-width: 1024px) 600px, 100vw"
+              unoptimized
+              priority
+              className="block h-auto w-full"
             />
-          )}
+            <figcaption className="text-[13px] text-graphite">
+              Image courtesy of the Art Institute of Chicago, public domain
+            </figcaption>
+          </>
+        ) : (
+          <p className="m-0 border border-hairline p-8 text-sm leading-normal text-graphite">
+            This image isn't available to show here.{" "}
+            <a href={museumUrl}>See it at the museum</a>.
+          </p>
+        )}
+      </figure>
 
-          {theme && (
+      <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-7">
+        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+        <h1
+          className={`m-0 text-balance break-words font-display leading-[0.95] font-normal tracking-[-1px] md:tracking-[-2px] ${titleSize(artwork.title)}`}
+        >
+          <Headline title={artwork.title} />
+        </h1>
+        {description && (
+          <p className="m-0 max-w-[520px] text-lg leading-[1.6]">
+            {description}
+          </p>
+        )}
+        <WallLabel
+          rows={[
+            { label: "Medium", value: artwork.medium_display },
+            { label: "Origin", value: artwork.place_of_origin },
+            {
+              label: "Credit",
+              value: artwork.credit_line && (
+                <>
+                  {artwork.credit_line}.{" "}
+                  <a href={museumUrl}>Art Institute of Chicago</a>
+                </>
+              ),
+            },
+          ]}
+        />
+        {theme && (
+          <div>
+            <a href="#palette" className={buttonClass("feature")}>
+              Get the colors
+            </a>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="bg-wall text-ink">
+      {/* Above the fold: the header and hero take the artwork's palette. */}
+      <div
+        className="bg-wall text-ink"
+        style={theme?.vars as CSSProperties | undefined}
+      >
+        <div className="mx-auto max-w-[1376px] px-4 md:px-8">
+          <Header>
+            <BackLink />
+          </Header>
+          <main id="main">{hero}</main>
+        </div>
+        {/* The hero closes on the palette itself, each band as wide as its share. */}
+        {theme && (
+          <div aria-hidden="true" className="flex h-5">
+            {byShare.map((c) => (
+              <span
+                key={c.role}
+                style={{ flex: c.share, background: `#${c.hex}` }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Below the fold: back to the regular gallery theme. */}
+      <div className="mx-auto max-w-[1376px] px-4 md:px-8">
+        {theme && (
+          <PaletteProvider>
+            <PaletteSection swatches={byShare} />
             <PaletteInUse
               title={artwork.title}
               artist={artwork.artist_title}
               roles={theme.roles}
             />
-          )}
+            <ProportionStudy colors={byShare} artist={artwork.artist_title} />
+            <TintsAndShades colors={inRoleOrder} />
+          </PaletteProvider>
+        )}
 
-          {similar.length > 0 && (
-            <section
-              aria-labelledby="similar"
-              className="flex flex-col gap-10 border-t border-ink pt-8 pb-16"
+        {similar.length > 0 && (
+          <section
+            aria-labelledby="similar"
+            className="flex flex-col gap-10 border-t border-ink pt-8 pb-16 md:pb-24"
+          >
+            <h2
+              id="similar"
+              className="m-0 font-display text-[40px] leading-[1.05] font-normal"
             >
-              <h2
-                id="similar"
-                className="m-0 font-display text-[40px] leading-[1.05] font-normal"
-              >
-                Works in a <em>similar key</em>
-              </h2>
-              <div className="grid grid-cols-2 items-start gap-x-6 md:grid-cols-3 md:gap-x-10">
-                {similar.map((work) => (
-                  <ArtworkCard key={work.id} artwork={work} />
-                ))}
-              </div>
-            </section>
-          )}
-        </main>
+              Works in a <em>similar key</em>
+            </h2>
+            <div className="grid grid-cols-2 items-start gap-x-6 md:grid-cols-3 md:gap-x-10">
+              {similar.map((work) => (
+                <ArtworkCard key={work.id} artwork={work} />
+              ))}
+            </div>
+          </section>
+        )}
         <Footer />
       </div>
     </div>
